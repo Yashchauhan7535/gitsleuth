@@ -11,7 +11,7 @@ Thank you for your interest in contributing to **gitsleuth**.
 ## Local Setup
 
 ```bash
-git clone https://github.com/<your-username>/gitsleuth.git
+git clone https://github.com/Yashchauhan7535/gitsleuth.git
 cd gitsleuth
 python -m venv .venv
 source .venv/bin/activate

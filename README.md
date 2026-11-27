@@ -1,5 +1,6 @@
 # gitsleuth
 
+[![CI](https://github.com/Yashchauhan7535/gitsleuth/actions/workflows/ci.yml/badge.svg)](https://github.com/Yashchauhan7535/gitsleuth/actions/workflows/ci.yml)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-3776ab?logo=python&logoColor=white)
 ![Zero Runtime Dependencies](https://img.shields.io/badge/dependencies-stdlib%20only-0d9488)
 ![Typing: PEP 561](https://img.shields.io/badge/typing-strict%20%7C%20PEP%20561-2563eb)

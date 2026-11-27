@@ -30,6 +30,11 @@ classifiers = [
 ]
 dependencies = []
 
+[project.urls]
+Homepage = "https://github.com/Yashchauhan7535/gitsleuth"
+Repository = "https://github.com/Yashchauhan7535/gitsleuth"
+Issues = "https://github.com/Yashchauhan7535/gitsleuth/issues"
+
 [project.optional-dependencies]
 dev = [
   "mypy>=1.10",
