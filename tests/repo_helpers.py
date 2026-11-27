@@ -1,5 +1,6 @@
 import os
 import subprocess
+from collections.abc import Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -51,7 +52,7 @@ def commit_env(
 
 def commit_files(
     repo_path: Path,
-    files: dict[str, str | bytes],
+    files: Mapping[str, str | bytes],
     message: str,
     author_name: str = "Alice",
     author_email: str = "alice@example.com",

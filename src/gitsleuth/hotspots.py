@@ -16,7 +16,7 @@ def compute_recency_weight(
     authored_utc = authored_at.astimezone(timezone.utc)
     reference_utc = reference_time.astimezone(timezone.utc)
     age_days = max(0.0, (reference_utc - authored_utc).total_seconds() / 86400.0)
-    return 0.5 ** (age_days / half_life_days)
+    return math.pow(0.5, age_days / half_life_days)
 
 
 def compute_hotspot_score(weighted_commits: float, lines_changed: int) -> float:

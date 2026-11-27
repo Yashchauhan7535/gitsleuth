@@ -9,12 +9,6 @@ from gitsleuth.terminal import render_terminal_report
 from tests.repo_helpers import commit_files, init_git_repo
 
 
-class Cp1252Buffer(io.StringIO):
-    @property
-    def encoding(self) -> str:
-        return "cp1252"
-
-
 def test_terminal_disables_ansi_when_not_tty(tmp_path: Path) -> None:
     repo = init_git_repo(tmp_path / "term_repo")
     commit_files(
@@ -34,8 +28,10 @@ def test_terminal_disables_ansi_when_not_tty(tmp_path: Path) -> None:
     colored = render_terminal_report(analysis, stream=io.StringIO(), force_color=True)
     assert "\033[" in colored
 
-    cp1252_stream = Cp1252Buffer()
+    cp1252_stream = io.TextIOWrapper(io.BytesIO(), encoding="cp1252")
     ascii_output = render_terminal_report(analysis, stream=cp1252_stream)
+    cp1252_stream.write(ascii_output)
+    cp1252_stream.flush()
     ascii_output.encode("cp1252")
 
 
