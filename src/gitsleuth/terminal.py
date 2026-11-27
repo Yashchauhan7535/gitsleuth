@@ -50,8 +50,11 @@ def build_palette(enabled: bool) -> AnsiPalette:
 def enable_windows_virtual_terminal() -> None:
     if os.name != "nt":
         return
+    windll = getattr(ctypes, "windll", None)
+    if windll is None:
+        return
     try:
-        kernel32 = ctypes.windll.kernel32
+        kernel32 = windll.kernel32
         handle = kernel32.GetStdHandle(-11)
         mode = ctypes.c_uint32()
         if kernel32.GetConsoleMode(handle, ctypes.byref(mode)):

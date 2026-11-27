@@ -2,12 +2,11 @@ import json
 from dataclasses import asdict
 from datetime import datetime
 from pathlib import Path
-from typing import Any
 
 from gitsleuth.models import RepositoryAnalysis
 
 
-def normalize_json_value(value: object) -> Any:
+def normalize_json_value(value: object) -> object:
     if isinstance(value, Path):
         return str(value)
     if isinstance(value, datetime):
@@ -19,12 +18,9 @@ def normalize_json_value(value: object) -> Any:
     return value
 
 
-def analysis_to_dict(analysis: RepositoryAnalysis) -> dict[str, Any]:
+def analysis_to_dict(analysis: RepositoryAnalysis) -> dict[str, object]:
     raw_dict = asdict(analysis)
-    normalized = normalize_json_value(raw_dict)
-    if isinstance(normalized, dict):
-        return normalized
-    return {}
+    return {str(key): normalize_json_value(val) for key, val in raw_dict.items()}
 
 
 def render_json_report(analysis: RepositoryAnalysis) -> str:

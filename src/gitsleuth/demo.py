@@ -25,7 +25,7 @@ class ScriptedCommit:
 
 
 def handle_remove_readonly(
-    func: Callable[[str], None],
+    func: Callable[..., object],
     target: str,
     _exc_info: object,
 ) -> None:
