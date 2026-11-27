@@ -692,7 +692,9 @@ def render_html_report(analysis: RepositoryAnalysis) -> str:
   <section id="hotspots" class="card">
     <div class="section-head">
       <h2>Hotspots (Top {analysis.top_limit})</h2>
-      <span class="section-note">Recency-weighted commits (90-day half-life) combined with churn</span>
+      <span class="section-note">
+        Recency-weighted commits (90-day half-life) combined with churn
+      </span>
     </div>
     <div class="svg-wrap">{build_hotspots_svg(analysis)}</div>
     {build_hotspots_table(analysis)}
