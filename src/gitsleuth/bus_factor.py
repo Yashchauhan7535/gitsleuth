@@ -28,6 +28,13 @@ def build_author_shares(
     )
 
 
+def compute_effective_authors(shares: Sequence[AuthorShare]) -> float:
+    hhi = sum(entry.share * entry.share for entry in shares)
+    if hhi <= 0.0:
+        return 0.0
+    return 1.0 / hhi
+
+
 def analyze_bus_factor(
     commits: Sequence[CommitRecord],
     risk_threshold: float = OWNERSHIP_RISK_THRESHOLD,
@@ -64,6 +71,7 @@ def analyze_bus_factor(
                 top_author_changes=top.changes,
                 total_changes=total_changes,
                 author_count=len(shares),
+                effective_authors=compute_effective_authors(shares),
                 is_at_risk=top.share > risk_threshold,
                 author_shares=shares,
             )

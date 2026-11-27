@@ -1,6 +1,8 @@
+from collections import defaultdict
 from collections.abc import Sequence
+from datetime import timedelta
 
-from gitsleuth.models import CommitRecord, CommitRhythm
+from gitsleuth.models import CommitRecord, CommitRhythm, WeeklyActivity
 
 WEEKDAY_NAMES = ("Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun")
 
@@ -30,4 +32,32 @@ def analyze_commit_rhythm(commits: Sequence[CommitRecord]) -> CommitRhythm:
         busiest_day=busiest_day,
         busiest_hour=busiest_hour,
         busiest_count=max_count,
+    )
+
+
+def analyze_weekly_activity(
+    commits: Sequence[CommitRecord],
+    max_weeks: int = 16,
+) -> tuple[WeeklyActivity, ...]:
+    if not commits:
+        return ()
+
+    commits_by_week: dict[str, int] = defaultdict(int)
+    lines_by_week: dict[str, int] = defaultdict(int)
+
+    for commit in commits:
+        local_date = commit.authored_at.date()
+        week_monday = local_date - timedelta(days=local_date.weekday())
+        week_key = week_monday.isoformat()
+        commits_by_week[week_key] += 1
+        lines_by_week[week_key] += commit.lines_changed
+
+    ordered_weeks = sorted(commits_by_week)[-max_weeks:]
+    return tuple(
+        WeeklyActivity(
+            week_start=week_key,
+            commits=commits_by_week[week_key],
+            lines_changed=lines_by_week[week_key],
+        )
+        for week_key in ordered_weeks
     )

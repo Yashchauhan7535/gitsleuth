@@ -25,7 +25,7 @@ def compute_hotspot_score(weighted_commits: float, lines_changed: int) -> float:
 
 def analyze_hotspots(
     commits: Sequence[CommitRecord],
-    top_limit: int = 15,
+    top_limit: int | None = 15,
     half_life_days: float = DEFAULT_HALF_LIFE_DAYS,
     reference_time: datetime | None = None,
 ) -> tuple[HotspotEntry, ...]:
@@ -58,24 +58,54 @@ def analyze_hotspots(
             if previous is None or commit.authored_at > previous:
                 latest_touch[path] = commit.authored_at
 
-    entries: list[HotspotEntry] = []
+    if not commit_counts:
+        return ()
+
+    raw_rows: list[tuple[str, float, int, float, int, int, int, datetime]] = []
     for path, commits_total in commit_counts.items():
         insertions = insertions_by_file[path]
         deletions = deletions_by_file[path]
         lines_changed = insertions + deletions
         weighted_commits = weighted_counts[path]
-        entries.append(
-            HotspotEntry(
-                path=path,
-                score=compute_hotspot_score(weighted_commits, lines_changed),
-                commits=commits_total,
-                weighted_commits=weighted_commits,
-                lines_changed=lines_changed,
-                insertions=insertions,
-                deletions=deletions,
-                last_changed=latest_touch[path],
+        score = compute_hotspot_score(weighted_commits, lines_changed)
+        raw_rows.append(
+            (
+                path,
+                score,
+                commits_total,
+                weighted_commits,
+                lines_changed,
+                insertions,
+                deletions,
+                latest_touch[path],
             )
         )
+
+    max_score = max(row[1] for row in raw_rows)
+    entries = [
+        HotspotEntry(
+            path=path,
+            score=score,
+            normalized_score=(score / max_score) * 100.0 if max_score > 0 else 0.0,
+            commits=commits_total,
+            weighted_commits=weighted_commits,
+            lines_changed=lines_changed,
+            insertions=insertions,
+            deletions=deletions,
+            refactor_ratio=deletions / lines_changed if lines_changed > 0 else 0.0,
+            last_changed=last_changed,
+        )
+        for (
+            path,
+            score,
+            commits_total,
+            weighted_commits,
+            lines_changed,
+            insertions,
+            deletions,
+            last_changed,
+        ) in raw_rows
+    ]
 
     entries.sort(
         key=lambda entry: (
@@ -85,4 +115,6 @@ def analyze_hotspots(
             entry.path,
         )
     )
+    if top_limit is None:
+        return tuple(entries)
     return tuple(entries[:top_limit])

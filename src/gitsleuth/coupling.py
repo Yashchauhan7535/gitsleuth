@@ -49,6 +49,10 @@ def analyze_coupling(
         support = shared_commits / total_considered
         confidence_a_to_b = shared_commits / file_a_commits
         confidence_b_to_a = shared_commits / file_b_commits
+        union_commits = file_a_commits + file_b_commits - shared_commits
+        jaccard = shared_commits / union_commits if union_commits > 0 else 0.0
+        denominator = file_a_commits * file_b_commits
+        lift = (shared_commits * total_considered) / denominator if denominator > 0 else 0.0
         pairs.append(
             CouplingPair(
                 file_a=file_a,
@@ -60,6 +64,8 @@ def analyze_coupling(
                 confidence=max(confidence_a_to_b, confidence_b_to_a),
                 confidence_a_to_b=confidence_a_to_b,
                 confidence_b_to_a=confidence_b_to_a,
+                jaccard=jaccard,
+                lift=lift,
             )
         )
 
@@ -67,6 +73,7 @@ def analyze_coupling(
         key=lambda pair: (
             -pair.shared_commits,
             -pair.confidence,
+            -pair.lift,
             -pair.support,
             pair.file_a,
             pair.file_b,
