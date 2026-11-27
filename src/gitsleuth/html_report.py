@@ -827,7 +827,9 @@ def render_html_report(analysis: RepositoryAnalysis) -> str:
     <div class="kpi-card">
       <div class="kpi-label">Total Churn</div>
       <div class="kpi-value">+{analysis.total_insertions} / -{analysis.total_deletions}</div>
-      <div class="kpi-sub">{analysis.total_files} files across {analysis.total_authors} authors</div>
+      <div class="kpi-sub">
+        {analysis.total_files} files across {analysis.total_authors} authors
+      </div>
     </div>
     <div class="kpi-card">
       <div class="kpi-label">Bus Factor Risks</div>
