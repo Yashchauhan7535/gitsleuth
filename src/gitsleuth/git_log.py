@@ -1,5 +1,7 @@
 import subprocess
+from collections.abc import Sequence
 from datetime import datetime
+from fnmatch import fnmatch
 from pathlib import Path
 
 from gitsleuth.models import CommitRecord, FileChange
@@ -130,9 +132,11 @@ def parse_numstat_tokens(tokens: list[str]) -> tuple[FileChange, ...]:
             continue
 
         added_raw, deleted_raw, path = parts
+        previous_path: str | None = None
         if not path:
             if index + 2 >= len(tokens):
                 break
+            previous_path = tokens[index + 1]
             path = tokens[index + 2]
             index += 3
         else:
@@ -147,6 +151,69 @@ def parse_numstat_tokens(tokens: list[str]) -> tuple[FileChange, ...]:
                 insertions=insertions,
                 deletions=deletions,
                 is_binary=is_binary,
+                previous_path=previous_path,
             )
         )
     return tuple(changes)
+
+
+def resolve_rename_history(commits: Sequence[CommitRecord]) -> tuple[CommitRecord, ...]:
+    if not commits:
+        return ()
+
+    rename_targets: dict[str, str] = {}
+    resolved: list[CommitRecord] = []
+
+    for commit in commits:
+        updated_files: list[FileChange] = []
+        for change in commit.files:
+            canonical_path = rename_targets.get(change.path, change.path)
+            if change.previous_path is not None:
+                rename_targets[change.previous_path] = canonical_path
+            updated_files.append(
+                FileChange(
+                    path=canonical_path,
+                    insertions=change.insertions,
+                    deletions=change.deletions,
+                    is_binary=change.is_binary,
+                    previous_path=change.previous_path,
+                )
+            )
+        resolved.append(
+            CommitRecord(
+                sha=commit.sha,
+                author_name=commit.author_name,
+                author_email=commit.author_email,
+                authored_at=commit.authored_at,
+                subject=commit.subject,
+                files=tuple(updated_files),
+            )
+        )
+    return tuple(resolved)
+
+
+def filter_excluded_paths(
+    commits: Sequence[CommitRecord],
+    exclude_patterns: Sequence[str],
+) -> tuple[CommitRecord, ...]:
+    if not exclude_patterns:
+        return tuple(commits)
+
+    filtered: list[CommitRecord] = []
+    for commit in commits:
+        kept_files = tuple(
+            change
+            for change in commit.files
+            if not any(fnmatch(change.path, pattern) for pattern in exclude_patterns)
+        )
+        filtered.append(
+            CommitRecord(
+                sha=commit.sha,
+                author_name=commit.author_name,
+                author_email=commit.author_email,
+                authored_at=commit.authored_at,
+                subject=commit.subject,
+                files=kept_files,
+            )
+        )
+    return tuple(filtered)
