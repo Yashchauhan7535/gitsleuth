@@ -6,7 +6,7 @@ import sys
 import tempfile
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -21,6 +21,7 @@ class ScriptedCommit:
     hour: int
     message: str
     files: dict[str, str]
+    renames: tuple[tuple[str, str], ...] = field(default=())
 
 
 def handle_remove_readonly(
@@ -52,9 +53,9 @@ def build_demo_script() -> tuple[ScriptedCommit, ...]:
             *maya,
             40,
             10,
-            "feat: bootstrap core engine and legacy importer",
+            "feat: bootstrap core processor and legacy importer",
             {
-                "src/core/engine.py": "\n".join(
+                "src/core/processor.py": "\n".join(
                     [f"def step_{idx}():\n    return {idx}" for idx in range(1, 16)]
                 )
                 + "\n",
@@ -92,7 +93,7 @@ def build_demo_script() -> tuple[ScriptedCommit, ...]:
             *sofia,
             28,
             15,
-            "feat: add updated event type and matching test",
+            "refactor: promote processor to core engine and update schema",
             {
                 "src/schema/events.py": "EVENT_VERSION = 2\nEVENTS = ['created', 'updated']\n",
                 "tests/test_events.py": (
@@ -103,6 +104,7 @@ def build_demo_script() -> tuple[ScriptedCommit, ...]:
                 )
                 + "\n",
             },
+            renames=(("src/core/processor.py", "src/core/engine.py"),),
         ),
         ScriptedCommit(
             *noah,
@@ -294,6 +296,11 @@ def populate_demo_repository(repo_path: Path) -> None:
     base_env = os.environ.copy()
 
     for commit in build_demo_script():
+        for old_path, new_path in commit.renames:
+            destination = repo_path / new_path
+            destination.parent.mkdir(parents=True, exist_ok=True)
+            run_git(repo_path, ["mv", old_path, new_path])
+
         for relative_path, content in commit.files.items():
             file_path = repo_path / relative_path
             file_path.parent.mkdir(parents=True, exist_ok=True)

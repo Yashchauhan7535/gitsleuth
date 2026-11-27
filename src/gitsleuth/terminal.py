@@ -169,8 +169,13 @@ def render_summary_header(analysis: RepositoryAnalysis, palette: AnsiPalette) ->
     else:
         span = "no commits"
 
+    excludes = (
+        f" | Excluded: {', '.join(analysis.config.exclude_patterns)}"
+        if analysis.config.exclude_patterns
+        else ""
+    )
     meta = paint(
-        f"Path: {analysis.repo_path} | Window: {window} | Span: {span}",
+        f"Path: {analysis.repo_path} | Window: {window} | Span: {span}{excludes}",
         palette.dim,
         reset=palette.reset,
     )
@@ -178,11 +183,47 @@ def render_summary_header(analysis: RepositoryAnalysis, palette: AnsiPalette) ->
         f"Commits: {analysis.total_commits}  |  "
         f"Authors: {analysis.total_authors}  |  "
         f"Files: {analysis.total_files}  |  "
+        f"Churn: +{analysis.total_insertions}/-{analysis.total_deletions}  |  "
         f"Median commit: {analysis.median_commit_files:.1f} files, "
         f"{analysis.median_commit_lines:.1f} lines  |  "
-        f"Bus factor risks (>80%): {analysis.bus_factor_risk_count}"
+        f"Risks (>80%): {analysis.bus_factor_risk_count}"
     )
     return [title, meta, stats]
+
+
+def render_critical_risks_section(
+    analysis: RepositoryAnalysis,
+    palette: AnsiPalette,
+    rule_char: str,
+) -> list[str]:
+    if not analysis.critical_risks:
+        return []
+    lines = [render_section_title("Critical Risks (High-Churn Hotspots + >80% Owner)", palette)]
+    rows: list[list[str]] = []
+    styles: dict[tuple[int, int], tuple[str, ...]] = {}
+    for row_index, entry in enumerate(analysis.critical_risks[: analysis.top_limit]):
+        rows.append(
+            [
+                truncate_path(entry.path),
+                f"{entry.risk_index:.1f}",
+                f"{entry.hotspot_score:.2f}",
+                entry.top_author,
+                f"{entry.top_author_share * 100:.1f}%",
+                str(entry.commits),
+            ]
+        )
+        styles[(row_index, 1)] = (palette.bold, palette.red)
+    lines.extend(
+        format_table(
+            headers=("File", "RiskIdx", "Hotspot", "Sole Owner", "Share", "Commits"),
+            rows=rows,
+            right_aligned={1, 2, 4, 5},
+            cell_styles=styles,
+            palette=palette,
+            rule_char=rule_char,
+        )
+    )
+    return lines
 
 
 def render_hotspots_section(
@@ -249,7 +290,7 @@ def render_bus_factor_section(
                 truncate_path(entry.path),
                 entry.top_author,
                 f"{entry.top_author_share * 100:.1f}%",
-                str(entry.author_count),
+                f"{entry.effective_authors:.2f}",
                 str(entry.total_changes),
                 status,
             ]
@@ -260,7 +301,7 @@ def render_bus_factor_section(
 
     lines.extend(
         format_table(
-            headers=("File", "Top Author", "Share", "Authors", "Changes", "Status"),
+            headers=("File", "Top Author", "Share", "EffAuth", "Changes", "Status"),
             rows=rows,
             right_aligned={2, 3, 4},
             cell_styles=styles,
@@ -276,7 +317,8 @@ def render_coupling_section(
     palette: AnsiPalette,
     rule_char: str,
 ) -> list[str]:
-    lines = [render_section_title("Co-Change Coupling (Commits <= 50 files)", palette)]
+    limit = analysis.config.max_files_per_commit
+    lines = [render_section_title(f"Co-Change Coupling (Commits <= {limit} files)", palette)]
     if not analysis.couplings:
         lines.append("No file pairs co-changed at least twice within non-huge commits.")
         return lines
@@ -286,11 +328,13 @@ def render_coupling_section(
     for row_index, pair in enumerate(analysis.couplings):
         rows.append(
             [
-                truncate_path(pair.file_a, 34),
-                truncate_path(pair.file_b, 34),
+                truncate_path(pair.file_a, 30),
+                truncate_path(pair.file_b, 30),
                 str(pair.shared_commits),
                 f"{pair.support * 100:.1f}%",
                 f"{pair.confidence * 100:.1f}%",
+                f"{pair.jaccard * 100:.0f}%",
+                f"{pair.lift:.2f}x",
             ]
         )
         if pair.confidence >= 0.80:
@@ -298,10 +342,40 @@ def render_coupling_section(
 
     lines.extend(
         format_table(
-            headers=("File A", "File B", "Shared", "Support", "Confidence"),
+            headers=("File A", "File B", "Shared", "Support", "Conf", "Jaccard", "Lift"),
             rows=rows,
-            right_aligned={2, 3, 4},
+            right_aligned={2, 3, 4, 5, 6},
             cell_styles=styles,
+            palette=palette,
+            rule_char=rule_char,
+        )
+    )
+    return lines
+
+
+def render_contributors_section(
+    analysis: RepositoryAnalysis,
+    palette: AnsiPalette,
+    rule_char: str,
+) -> list[str]:
+    if not analysis.contributors:
+        return []
+    lines = [render_section_title("Contributors", palette)]
+    rows = [
+        [
+            entry.author,
+            str(entry.commits),
+            str(entry.files_touched),
+            f"+{entry.insertions}/-{entry.deletions}",
+            str(entry.sole_risk_files),
+        ]
+        for entry in analysis.contributors[: analysis.top_limit]
+    ]
+    lines.extend(
+        format_table(
+            headers=("Author", "Commits", "Files", "Churn", "Risk Files"),
+            rows=rows,
+            right_aligned={1, 2, 4},
             palette=palette,
             rule_char=rule_char,
         )
@@ -356,6 +430,7 @@ def render_rhythm_section(
 def render_terminal_report(
     analysis: RepositoryAnalysis,
     output_path: Path | None = None,
+    json_path: Path | None = None,
     stream: TextIO | None = None,
     force_color: bool | None = None,
 ) -> str:
@@ -367,21 +442,35 @@ def render_terminal_report(
 
     sections = [
         render_summary_header(analysis, palette),
+        render_critical_risks_section(analysis, palette, rule_char),
         render_hotspots_section(analysis, palette, rule_char),
         render_bus_factor_section(analysis, palette, rule_char),
         render_coupling_section(analysis, palette, rule_char),
+        render_contributors_section(analysis, palette, rule_char),
         render_rhythm_section(analysis, palette, unicode_enabled),
     ]
-    if output_path is not None:
-        sections.append(
-            [
-                paint(
-                    f"HTML report written to: {output_path.resolve()}",
-                    palette.bold,
-                    palette.green,
-                    reset=palette.reset,
-                )
-            ]
-        )
+    non_empty_sections = [section for section in sections if section]
 
-    return "\n\n".join("\n".join(section) for section in sections) + "\n"
+    output_lines: list[str] = []
+    if output_path is not None:
+        output_lines.append(
+            paint(
+                f"HTML report written to: {output_path.resolve()}",
+                palette.bold,
+                palette.green,
+                reset=palette.reset,
+            )
+        )
+    if json_path is not None:
+        output_lines.append(
+            paint(
+                f"JSON report written to: {json_path.resolve()}",
+                palette.bold,
+                palette.green,
+                reset=palette.reset,
+            )
+        )
+    if output_lines:
+        non_empty_sections.append(output_lines)
+
+    return "\n\n".join("\n".join(section) for section in non_empty_sections) + "\n"
