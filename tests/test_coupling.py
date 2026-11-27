@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import pytest
+
 from gitsleuth.coupling import analyze_coupling
 from gitsleuth.git_log import load_commit_table
 from tests.repo_helpers import commit_files, init_git_repo
@@ -60,6 +62,8 @@ def test_coupling_scores_and_ignores_commits_over_50_files(tmp_path: Path) -> No
     assert api_schema.confidence_a_to_b == 3 / 4
     assert api_schema.confidence_b_to_a == 1.0
     assert api_schema.confidence == 1.0
+    assert api_schema.jaccard == pytest.approx(3 / 4)
+    assert api_schema.lift == pytest.approx(1.5)
 
     assert ("fifty_00.py", "fifty_01.py") in pair_map
     assert ("bulk_00.py", "bulk_01.py") not in pair_map

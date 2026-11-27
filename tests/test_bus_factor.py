@@ -1,6 +1,8 @@
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+import pytest
+
 from gitsleuth.bus_factor import analyze_bus_factor
 from gitsleuth.git_log import load_commit_table
 from tests.repo_helpers import commit_files, init_git_repo
@@ -57,6 +59,7 @@ def test_bus_factor_flags_over_80_percent_and_respects_boundary(tmp_path: Path) 
     assert entries["solo.py"].is_at_risk is True
     assert entries["solo.py"].top_author == "Alice"
     assert entries["solo.py"].top_author_share == 1.0
+    assert entries["solo.py"].effective_authors == 1.0
 
     assert entries["mostly_alice.py"].is_at_risk is True
     assert entries["mostly_alice.py"].top_author_share == 0.85
@@ -66,6 +69,7 @@ def test_bus_factor_flags_over_80_percent_and_respects_boundary(tmp_path: Path) 
 
     assert entries["shared.py"].is_at_risk is False
     assert entries["shared.py"].top_author_share == 0.50
+    assert entries["shared.py"].effective_authors == pytest.approx(2.0)
 
 
 def test_bus_factor_binary_file_falls_back_to_commit_touches(tmp_path: Path) -> None:

@@ -4,7 +4,12 @@ from pathlib import Path
 
 import pytest
 
-from gitsleuth.git_log import GitRepositoryError, load_commit_table
+from gitsleuth.git_log import (
+    GitRepositoryError,
+    filter_excluded_paths,
+    load_commit_table,
+    resolve_rename_history,
+)
 from tests.repo_helpers import commit_files, init_git_repo, make_empty_commit, rename_file
 
 
@@ -48,6 +53,13 @@ def test_parses_numstat_binary_empty_and_rename(tmp_path: Path) -> None:
     assert len(commits) == 4
     assert commits[0].subject == "refactor: rename note"
     assert commits[0].files[0].path == "docs/new.txt"
+    assert commits[0].files[0].previous_path == "old.txt"
+
+    unified = resolve_rename_history(commits)
+    assert unified[-1].files[0].path == "docs/new.txt"
+
+    filtered = filter_excluded_paths(unified, ("docs/*", "*.bin"))
+    assert all(change.path == "src/app.py" for commit in filtered for change in commit.files)
 
     binary_commit = commits[1]
     by_path = {change.path: change for change in binary_commit.files}

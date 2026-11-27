@@ -49,6 +49,8 @@ def test_hotspots_rank_recent_high_churn_above_stale_and_quiet(tmp_path: Path) -
 
     assert len(ranked) == 2
     assert ranked[0].path == "hot.py"
+    assert ranked[0].normalized_score == 100.0
+    assert ranked[0].refactor_ratio > 0.0
     assert ranked[1].path == "stale.py"
     assert ranked[0].commits == 4
     assert ranked[1].commits == 4

@@ -1,4 +1,5 @@
 import io
+import json
 import os
 import subprocess
 import sys
@@ -29,10 +30,22 @@ def test_cli_demo_creates_report_and_cleans_up_temp_repo(
     monkeypatch.setattr(cli_module, "temporary_demo_repository", tracked_demo_repo)
 
     out_html = tmp_path / "nested" / "demo_report.html"
+    out_json = tmp_path / "nested" / "demo_report.json"
     stdout = io.StringIO()
     stderr = io.StringIO()
     exit_code = main(
-        ["--demo", "--no-open", "--top", "5", "--out", str(out_html)],
+        [
+            "--demo",
+            "--no-open",
+            "--top",
+            "5",
+            "--exclude",
+            "src/legacy/*",
+            "--out",
+            str(out_html),
+            "--json",
+            str(out_json),
+        ],
         stdout=stdout,
         stderr=stderr,
     )
@@ -42,10 +55,12 @@ def test_cli_demo_creates_report_and_cleans_up_temp_repo(
     assert len(created_paths) == 1
     assert not created_paths[0].exists()
     assert out_html.exists()
+    assert out_json.exists()
 
     output = stdout.getvalue()
     assert "gitsleuth-demo" in output
     assert "src/billing/ledger.py" in output
+    assert "src/legacy/importer.py" not in output
     assert "src/schema/events.py" in output
     assert "tests/test_events.py" in output
     assert "RISK (>80%)" in output
@@ -53,6 +68,10 @@ def test_cli_demo_creates_report_and_cleans_up_temp_repo(
     html_content = out_html.read_text(encoding="utf-8")
     assert "<svg " in html_content
     assert "prefers-color-scheme: dark" in html_content
+
+    json_payload = json.loads(out_json.read_text(encoding="utf-8"))
+    assert json_payload["repo_name"] == "gitsleuth-demo"
+    assert json_payload["hotspots"][0]["path"] == "src/core/engine.py"
 
 
 def test_python_module_entrypoint_with_demo(tmp_path: Path) -> None:
